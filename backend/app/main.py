@@ -1,20 +1,16 @@
-import os, secrets
+import os
 from collections import Counter
 from typing import Literal
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from . import ai, service
+from .auth import staff
 from .db import TABLES, engine, insert, rows
 
 app = FastAPI(title="ClinicFlow AI")
 app.add_middleware(CORSMiddleware, allow_origins=os.getenv("ORIGINS", "http://localhost:5173").split(","),
                    allow_methods=["*"], allow_headers=["*"])
-
-def staff(authorization: str = Header("")):
-    token = os.getenv("STAFF_TOKEN", "")
-    if not token or not secrets.compare_digest(authorization.encode(), f"Bearer {token}".encode()):
-        raise HTTPException(401, "Invalid staff token")
 
 class Message(BaseModel):
     role: Literal["user", "assistant"]

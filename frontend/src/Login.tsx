@@ -40,9 +40,6 @@ export default function Login() {
     <main>
       <form onSubmit={submit}>
         <h2>{create ? 'Create your account' : 'Sign in'}</h2>
-        <p>Use the email your clinic approved.</p>
-        <button type="button" className="google" onClick={google}>Continue with Google</button>
-        <p className="or">or use email</p>
         <label htmlFor="email">Email</label>
         <input id="email" type="email" value={email} onChange={e => setEmail(e.target.value)} required />
         <label htmlFor="password">Password</label>

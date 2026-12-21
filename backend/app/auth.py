@@ -19,6 +19,8 @@ def staff(authorization: str = Header("")) -> str:
     user = r.json()
     email = (user.get("email") or "").lower()
     allowed = os.getenv("ADMIN_EMAILS", "").split(",") + [s["email"] or "" for s in rows("staff")]
-    if not email or not user.get("email_confirmed_at") or email not in [a.strip().lower() for a in allowed]:
+    open_demo = os.getenv("ALLOW_ANY_EMAIL") == "true"
+    approved = email in [a.strip().lower() for a in allowed]
+    if not email or not user.get("email_confirmed_at") or not (open_demo or approved):
         raise HTTPException(403, "This email is not approved. Ask your clinic admin to add you.")
     return email
