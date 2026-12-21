@@ -18,6 +18,8 @@ def answer(history: list[dict]) -> dict:
               "Appointments are requests until staff approve. Reply as JSON: {\"reply\": str, \"escalate\": bool, "
               "\"appointment\": null or {\"name\": str, \"phone\": str, \"start\": \"YYYY-MM-DDTHH:MM\"}}. "
               "Set appointment only once, when all three are first known.")
+    from datetime import date
+    system += f" Today is {date.today():%A %d %B %Y}."
     try:
         r = httpx.post("https://api.groq.com/openai/v1/chat/completions", timeout=30,
                        headers={"Authorization": f"Bearer {key}"},
@@ -27,5 +29,7 @@ def answer(history: list[dict]) -> dict:
         r.raise_for_status()
         out = json.loads(r.json()["choices"][0]["message"]["content"])
         return out if out.get("reply") else {"reply": FALLBACK, "escalate": True}
-    except (httpx.HTTPError, ValueError, KeyError):
+    except (httpx.HTTPError, ValueError, KeyError) as e:
+        body = e.response.text if isinstance(e, httpx.HTTPStatusError) else str(e)
+        print("GROQ ERROR:", body)
         return {"reply": FALLBACK, "escalate": True}

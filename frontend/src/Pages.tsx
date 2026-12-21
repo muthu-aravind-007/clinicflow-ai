@@ -1,11 +1,23 @@
 import { FormEvent, useEffect, useState } from 'react'
 import { api } from './api'
+import './overview.css'
 
 type Counts = Record<string, number>
 type Stats = { appointments: Counts; enquiries: Counts; leads: Counts; tasks: Counts; money: Record<string, Counts>; low_stock: { id: number; name: string; quantity: number }[]; appointment_trend: Counts; enquiry_trend: Counts; recent: { id: number; action: string; table_name: string; created_at: string }[]; integrations: Record<string, string> }
 
-function List({ title, data }: { title: string; data: Record<string, string | number> }) {
-  return <section className="panel"><h2>{title}</h2>{Object.keys(data).length ? Object.entries(data).map(([k, v]) => <div className="line" key={k}><span>{k}</span><b>{v}</b></div>) : <p>Nothing yet.</p>}</section>
+const sum = (c: Counts) => Object.values(c).reduce((a, b) => a + b, 0)
+const day = (d: Date) => d.toLocaleDateString('en-CA')
+const words: Record<string, string> = { appointments: 'appointment', enquiries: 'enquiry', leads: 'telemedicine lead', tasks: 'task', finance: 'money entry', inventory: 'stock item', patients: 'patient', faqs: 'FAQ', settings: 'clinic detail', staff: 'staff member', stock_moves: 'stock change' }
+
+function Breakdown({ title, data, link }: { title: string; data: Counts; link: string }) {
+  const total = sum(data)
+  return <section className="panel">
+    <header><h2>{title}</h2><a href={link}>Open</a></header>
+    {!total && <p className="muted">No records yet</p>}
+    {Object.entries(data).map(([k, v]) => <div className="meter" key={k}>
+      <span>{k.replace('_', ' ')}</span><b>{v}</b><i><em style={{ width: `${(v / total) * 100}%` }} /></i>
+    </div>)}
+  </section>
 }
 
 export function Overview() {
@@ -13,18 +25,59 @@ export function Overview() {
   const [error, setError] = useState('')
   useEffect(() => { api<Stats>('stats').then(set).catch(e => setError(e.message)) }, [])
   if (!s) return <p>{error || 'Loading'}</p>
-  const today = new Date().toLocaleDateString('en-CA')
-  const sum = (c: Counts) => Object.values(c).reduce((a, b) => a + b, 0)
-  return <><h1>Overview and reports</h1><div className="cards">
-    <List title="Today" data={{ 'Appointments booked or requested': s.appointment_trend[today] ?? 0, 'Pending requests': s.appointments.pending ?? 0, 'Total enquiries': sum(s.enquiries), 'Telemedicine leads': sum(s.leads), 'Open tasks': sum(s.tasks) - (s.tasks.done ?? 0) }} />
-    <List title="Appointments" data={s.appointments} /><List title="Enquiry conversion" data={s.enquiries} />
-    <List title="Telemedicine leads" data={s.leads} /><List title="Task completion" data={s.tasks} />
-    <List title="Low stock" data={Object.fromEntries(s.low_stock.map(i => [i.name, i.quantity]))} />
-    <List title="Appointments by date" data={s.appointment_trend} /><List title="Enquiries by date" data={s.enquiry_trend} />
-    <List title="Monthly income and expenses" data={Object.fromEntries(Object.entries(s.money).map(([m, v]) => [m, `+${v.income} / -${v.expense}`]))} />
-    <List title="Recent activity" data={Object.fromEntries(s.recent.map(a => [`${a.action} ${a.table_name} #${a.id}`, a.created_at.slice(11, 16)]))} />
-    <List title="Integrations" data={s.integrations} />
-  </div></>
+
+  const now = new Date()
+  const week = Array.from({ length: 7 }, (_, i) => { const d = new Date(now); d.setDate(d.getDate() - 6 + i); return d })
+  const peak = Math.max(1, ...week.flatMap(d => [s.appointment_trend[day(d)] ?? 0, s.enquiry_trend[day(d)] ?? 0]))
+  const open = sum(s.tasks) - (s.tasks.done ?? 0)
+  const pending = s.appointments.pending ?? 0
+  const money = s.money[day(now).slice(0, 7)] ?? { income: 0, expense: 0 }
+  const attention = [
+    pending && { text: `Appointment requests to approve: ${pending}`, link: '#appointments' },
+    open && { text: `Open tasks: ${open}`, link: '#tasks' },
+    ...s.low_stock.map(i => ({ text: `Low stock: ${i.name} (${i.quantity} left)`, link: '#inventory' })),
+  ].filter(Boolean) as { text: string; link: string }[]
+  const tiles = [
+    ['Appointments today', s.appointment_trend[day(now)] ?? 0, '#appointments'],
+    ['Waiting for approval', pending, '#appointments'],
+    ['Enquiries', sum(s.enquiries), '#enquiries'],
+    ['Telemedicine leads', sum(s.leads), '#leads'],
+  ] as const
+
+  return <div className="overview">
+    <h1>Overview</h1>
+    <p className="muted">{now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+    <div className="tiles">{tiles.map(([label, value, link]) => <a className="panel" href={link} key={label}><span>{label}</span><strong>{value}</strong></a>)}</div>
+    <div className="split">
+      <section className="panel">
+        <header><h2>Last 7 days</h2><span className="key"><i /> Appointments <i className="alt" /> Enquiries</span></header>
+        <div className="chart">{week.map(d => <div key={day(d)}>
+          <div>{[s.appointment_trend, s.enquiry_trend].map((t, i) => <i key={i} className={i ? 'alt' : ''} title={`${t[day(d)] ?? 0}`} style={{ height: `${((t[day(d)] ?? 0) / peak) * 100}%` }} />)}</div>
+          <small>{d.toLocaleDateString('en-GB', { weekday: 'short' })}</small>
+        </div>)}</div>
+      </section>
+      <section className="panel">
+        <header><h2>Needs attention</h2></header>
+        {attention.length ? attention.map((a, i) => <a className="row" href={a.link} key={i}>{a.text}<span>›</span></a>) : <p className="muted">You're all caught up.</p>}
+      </section>
+    </div>
+    <div className="thirds">
+      <Breakdown title="Appointments" data={s.appointments} link="#appointments" />
+      <Breakdown title="Enquiries" data={s.enquiries} link="#enquiries" />
+      <Breakdown title="Tasks" data={s.tasks} link="#tasks" />
+      <Breakdown title="Telemedicine" data={s.leads} link="#leads" />
+      <section className="panel">
+        <header><h2>Money this month</h2><a href="#finance">Open</a></header>
+        {[['Income', money.income], ['Expenses', money.expense], ['Balance', money.income - money.expense]].map(([k, v]) => <div className="row" key={k}>{k}<b>{Number(v).toLocaleString('en-IN')}</b></div>)}
+      </section>
+      <section className="panel">
+        <header><h2>Recent activity</h2></header>
+        {!s.recent.length && <p className="muted">No activity yet</p>}
+        {s.recent.slice(0, 5).map(a => <div className="row" key={a.id}>{`${a.action.startsWith('create') ? 'Added' : 'Updated'} ${words[a.table_name] ?? a.table_name}`}<span className="muted">{a.created_at.slice(11, 16)}</span></div>)}
+      </section>
+    </div>
+    <p className="connections">{Object.entries(s.integrations).map(([k, v]) => <span key={k}><b>{k}</b> {v}</span>)}</p>
+  </div>
 }
 
 export function Receptionist() {
