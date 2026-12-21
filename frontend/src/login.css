@@ -1,0 +1,15 @@
+.signin{display:grid;grid-template-columns:1.1fr 1fr;min-height:100vh;background:#fff}
+.signin aside{background:#102a43;color:#d5e2ec;padding:48px 64px;display:flex;flex-direction:column;justify-content:space-between;gap:32px}
+.signin aside strong{color:#fff;font-size:20px}
+.signin h1{color:#fff;font-size:40px;line-height:1.15;max-width:14ch;margin:0 0 28px}
+.signin ul{list-style:none;padding:0;margin:0;max-width:440px}
+.signin li{padding:14px 0;border-top:1px solid #2c4763}
+.signin main{display:grid;place-items:center;padding:32px}
+.signin form{width:100%;max-width:360px;display:grid;gap:10px}
+.signin h2{font-size:28px;margin:0}.signin form p{margin:0 0 12px;color:#52667a}
+.signin input{padding:12px}.signin .show{display:flex;align-items:center;gap:8px}.signin .show input{width:auto}
+.signin button{margin:8px 0 0;padding:12px}.signin button:disabled{opacity:.6}
+.signin .error{color:#a32d1f;background:#fff0ed;padding:10px;border-radius:6px;margin:0}
+@media(max-width:800px){.signin{grid-template-columns:1fr}.signin aside{padding:24px}.signin h1{font-size:28px}.signin ul{display:none}}
+.signin .google{background:#fff;color:#17283b;border:1px solid #bccad5}
+.signin .or{text-align:center;margin:4px 0}.signin .link{background:none;color:#0f766e;margin:0}
